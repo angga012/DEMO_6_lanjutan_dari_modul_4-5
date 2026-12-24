@@ -13,6 +13,7 @@ class UserResource extends JsonResource
             'id' => $this->id,
             'name' => $this->name,
             'email' => $this->email,
+            'role' => $this->role,
             'collection_meta' => $this->whenPivotLoaded('media_user', function () {
                 return [
                     'collection_status' => $this->pivot->collection_status,

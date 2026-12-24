@@ -9,6 +9,8 @@ use App\Http\Resources\MediaResource;
 use App\Models\Media;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 
 class MediaController extends Controller
 {
@@ -17,8 +19,8 @@ class MediaController extends Controller
         $query = Media::query();
 
         $keyword = $request->query('search') ?? $request->query('title');
-        if (!empty($keyword)) {
-            $query->where('title', 'like', '%' . $keyword . '%');
+        if (! empty($keyword)) {
+            $query->where('title', 'like', '%'.$keyword.'%');
         }
 
         $media = $query->latest()->get();
@@ -31,7 +33,11 @@ class MediaController extends Controller
 
     public function store(StoreMediaRequest $request): JsonResponse
     {
-        $media = Media::create($request->validated());
+        $validated = $request->validated();
+        unset($validated['thumbnail']);
+
+        $media = Media::create($validated);
+        $this->storeThumbnail($request, $media);
 
         return response()->json([
             'message' => 'Media berhasil ditambahkan ke katalog.',
@@ -51,7 +57,10 @@ class MediaController extends Controller
 
     public function update(UpdateMediaRequest $request, Media $medium): JsonResponse
     {
-        $medium->update($request->validated());
+        $validated = $request->validated();
+        unset($validated['thumbnail']);
+        $medium->update($validated);
+        $this->storeThumbnail($request, $medium);
 
         return response()->json([
             'message' => 'Data media berhasil diperbarui.',
@@ -61,10 +70,36 @@ class MediaController extends Controller
 
     public function destroy(Media $medium): JsonResponse
     {
+        if ($medium->thumbnail_path && ! Storage::disk('public')->delete($medium->thumbnail_path)) {
+            throw new RuntimeException('Thumbnail gagal dihapus dari disk public.');
+        }
+
         $medium->delete();
 
         return response()->json([
             'message' => 'Media berhasil dihapus dari katalog.',
         ]);
+    }
+
+    private function storeThumbnail(Request $request, Media $media): void
+    {
+        if (! $request->hasFile('thumbnail')) {
+            return;
+        }
+
+        $previousPath = $media->thumbnail_path;
+        $path = $request->file('thumbnail')->storePublicly('thumbnails', 'public');
+
+        if ($path === false) {
+            throw new RuntimeException('Thumbnail gagal disimpan pada disk public.');
+        }
+
+        $media->update(['thumbnail_path' => $path]);
+
+        if ($previousPath) {
+            if (! Storage::disk('public')->delete($previousPath)) {
+                throw new RuntimeException('Thumbnail lama gagal dihapus dari disk public.');
+            }
+        }
     }
 }

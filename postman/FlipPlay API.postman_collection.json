@@ -1,0 +1,532 @@
+{
+  "info": {
+    "_postman_id": "74a34f72-9b57-4cd7-8fa5-e546c7f5b936",
+    "name": "FlipPlay API",
+    "description": "Skenario sukses dan gagal untuk autentikasi JWT, RBAC, Creator Studio, thumbnail, katalog publik, dan koleksi pengguna. Jalankan berurutan. Pilih file secara manual pada request thumbnail.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:8000" },
+    { "key": "creatorEmail", "value": "creator@flipplay.test" },
+    { "key": "creatorPassword", "value": "password" },
+    { "key": "userToken", "value": "" },
+    { "key": "creatorToken", "value": "" },
+    { "key": "userId", "value": "" },
+    { "key": "creatorId", "value": "" },
+    { "key": "userEmail", "value": "" },
+    { "key": "mediaTitle", "value": "" },
+    { "key": "mediaId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth - Register role default user",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Postman User\",\"email\":\"{{userEmail}}\",\"password\":\"password123\",\"password_confirmation\":\"password123\"}"
+        },
+        "url": "{{baseUrl}}/api/auth/register"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.collectionVariables.set('userEmail', 'postman-user-' + Date.now() + '@example.com');"]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Register succeeds with user role', function () { pm.response.to.have.status(201); pm.expect(pm.response.json().user.role).to.eql('user'); });",
+              "pm.collectionVariables.set('userToken', pm.response.json().token);",
+              "pm.collectionVariables.set('userId', pm.response.json().user.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth - Register cannot set role",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"Role Attempt\",\"email\":\"role-attempt@example.com\",\"password\":\"password123\",\"password_confirmation\":\"password123\",\"role\":\"creator\"}"
+        },
+        "url": "{{baseUrl}}/api/auth/register"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('Role assignment is rejected', function () { pm.response.to.have.status(422); });"] }
+      }]
+    },
+    {
+      "name": "Auth - Login invalid password",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{userEmail}}\",\"password\":\"wrong-password\"}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('Invalid credentials are rejected', function () { pm.response.to.have.status(422); });"] }
+      }]
+    },
+    {
+      "name": "Auth - Me without token",
+      "request": {
+        "auth": { "type": "noauth" },
+        "method": "GET",
+        "url": "{{baseUrl}}/api/auth/me"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('Protected profile rejects missing token', function () { pm.response.to.have.status(401); });"] }
+      }]
+    },
+    {
+      "name": "Auth - Me with user token",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": "{{baseUrl}}/api/auth/me"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('Valid token reads profile', function () { pm.response.to.have.status(200); });"] }
+      }]
+    },
+    {
+      "name": "Auth - Logout user",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": "{{baseUrl}}/api/auth/logout"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('Logout succeeds', function () { pm.response.to.have.status(200); });"] }
+      }]
+    },
+    {
+      "name": "Auth - Revoked token is rejected",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": "{{baseUrl}}/api/auth/me"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('Logged-out token is invalid', function () { pm.response.to.have.status(401); });"] }
+      }]
+    },
+    {
+      "name": "Auth - Login user again",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{userEmail}}\",\"password\":\"password123\"}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Login issues a new JWT', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().token).to.be.a('string'); });",
+            "pm.collectionVariables.set('userToken', pm.response.json().token);",
+            "pm.collectionVariables.set('userId', pm.response.json().user.id);"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Auth - Login seeded creator",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"{{creatorEmail}}\",\"password\":\"{{creatorPassword}}\"}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Seeded creator can log in', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().user.role).to.eql('creator'); });",
+            "pm.collectionVariables.set('creatorToken', pm.response.json().token);",
+            "pm.collectionVariables.set('creatorId', pm.response.json().user.id);"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Catalog - Public list",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/media" },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('Catalog is public', function () { pm.response.to.have.status(200); });"] }
+      }]
+    },
+    {
+      "name": "Creator - Create media",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{creatorToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\":\"{{mediaTitle}}\",\"type\":\"anime\",\"genre\":\"Adventure\",\"status\":\"ongoing\",\"synopsis\":\"Created from Postman\"}"
+        },
+        "url": "{{baseUrl}}/api/creator/media"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": ["pm.collectionVariables.set('mediaTitle', 'Postman Media ' + Date.now());"]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('Creator creates media', function () { pm.response.to.have.status(201); });",
+              "pm.collectionVariables.set('mediaId', pm.response.json().data.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Creator - Invalid media validation",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{creatorToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"title\":\"Missing fields\"}" },
+        "url": "{{baseUrl}}/api/creator/media"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('Invalid media receives validation error', function () { pm.response.to.have.status(422); });"] }
+      }]
+    },
+    {
+      "name": "Creator - List media",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{creatorToken}}" }],
+        "url": "{{baseUrl}}/api/creator/media"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('Creator lists studio media', function () { pm.response.to.have.status(200); });"] }
+      }]
+    },
+    {
+      "name": "Creator - Show media",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{creatorToken}}" }],
+        "url": "{{baseUrl}}/api/creator/media/{{mediaId}}"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('Creator reads studio media', function () { pm.response.to.have.status(200); });"] }
+      }]
+    },
+    {
+      "name": "Creator - User role is denied",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{userToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\":\"User cannot create\",\"type\":\"anime\",\"genre\":\"Adventure\"}"
+        },
+        "url": "{{baseUrl}}/api/creator/media"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('User role receives forbidden', function () { pm.response.to.have.status(403); });"] }
+      }]
+    },
+    {
+      "name": "Creator - User role cannot read studio",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": "{{baseUrl}}/api/creator/media"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('User cannot read Creator Studio', function () { pm.response.to.have.status(403); });"] }
+      }]
+    },
+    {
+      "name": "Creator - Request without token is denied",
+      "request": {
+        "auth": { "type": "noauth" },
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"title\":\"No token\",\"type\":\"anime\",\"genre\":\"Adventure\"}"
+        },
+        "url": "{{baseUrl}}/api/creator/media"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('Missing token receives unauthorized', function () { pm.response.to.have.status(401); });"] }
+      }]
+    },
+    {
+      "name": "Creator - Upload thumbnail (choose image)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{creatorToken}}" }],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            { "key": "title", "value": "Postman Thumbnail {{$timestamp}}", "type": "text" },
+            { "key": "type", "value": "anime", "type": "text" },
+            { "key": "genre", "value": "Adventure", "type": "text" },
+            { "key": "thumbnail", "type": "file", "src": "" }
+          ]
+        },
+        "url": "{{baseUrl}}/api/creator/media"
+      },
+      "event": [{
+        "listen": "test",
+        "script": {
+          "type": "text/javascript",
+          "exec": [
+            "pm.test('Valid image is uploaded and public URL returned', function () { pm.response.to.have.status(201); pm.expect(pm.response.json().data.thumbnail_url).to.include('/storage/thumbnails/'); });"
+          ]
+        }
+      }]
+    },
+    {
+      "name": "Creator - Update media",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{creatorToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"synopsis\":\"Updated by Postman\"}" },
+        "url": "{{baseUrl}}/api/creator/media/{{mediaId}}"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('Creator updates media', function () { pm.response.to.have.status(200); });"] }
+      }]
+    },
+    {
+      "name": "Catalog - Public show",
+      "request": { "method": "GET", "url": "{{baseUrl}}/api/media/{{mediaId}}" },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('Media details are public', function () { pm.response.to.have.status(200); });"] }
+      }]
+    },
+    {
+      "name": "Creator - Upload invalid thumbnail (choose non-image)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{creatorToken}}" }],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            { "key": "title", "value": "Invalid Upload {{$timestamp}}", "type": "text" },
+            { "key": "type", "value": "anime", "type": "text" },
+            { "key": "genre", "value": "Adventure", "type": "text" },
+            { "key": "thumbnail", "type": "file", "src": "" }
+          ]
+        },
+        "url": "{{baseUrl}}/api/creator/media"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('Non-image thumbnail is rejected', function () { pm.response.to.have.status(422); });"] }
+      }]
+    },
+    {
+      "name": "Collection - Non-owner is denied",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": "{{baseUrl}}/api/users/{{creatorId}}/collection"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('Collection is scoped to its owner', function () { pm.response.to.have.status(403); });"] }
+      }]
+    },
+    {
+      "name": "Collection - Creator role is denied",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{creatorToken}}" }],
+        "url": "{{baseUrl}}/api/users/{{creatorId}}/collection"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('Creators cannot access personal collections', function () { pm.response.to.have.status(403); });"] }
+      }]
+    },
+    {
+      "name": "Collection - Add media",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{userToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"media_id\":\"{{mediaId}}\",\"collection_status\":\"planned\"}"
+        },
+        "url": "{{baseUrl}}/api/users/{{userId}}/collection"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('User adds media to collection', function () { pm.response.to.have.status(201); });"] }
+      }]
+    },
+    {
+      "name": "Collection - Duplicate media is rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{userToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"media_id\":\"{{mediaId}}\"}" },
+        "url": "{{baseUrl}}/api/users/{{userId}}/collection"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('Duplicate collection entry conflicts', function () { pm.response.to.have.status(409); });"] }
+      }]
+    },
+    {
+      "name": "Collection - Unknown media is rejected",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{userToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"media_id\":999999}" },
+        "url": "{{baseUrl}}/api/users/{{userId}}/collection"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('Unknown media is invalid', function () { pm.response.to.have.status(422); });"] }
+      }]
+    },
+    {
+      "name": "Collection - List",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": "{{baseUrl}}/api/users/{{userId}}/collection"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('Owner lists collection', function () { pm.response.to.have.status(200); });"] }
+      }]
+    },
+    {
+      "name": "Collection - Update media",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{userToken}}" },
+          { "key": "Content-Type", "value": "application/json" }
+        ],
+        "body": { "mode": "raw", "raw": "{\"collection_status\":\"completed\",\"user_rating\":9}" },
+        "url": "{{baseUrl}}/api/users/{{userId}}/collection/{{mediaId}}"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('Owner updates collection entry', function () { pm.response.to.have.status(200); });"] }
+      }]
+    },
+    {
+      "name": "Collection - Remove media",
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": "{{baseUrl}}/api/users/{{userId}}/collection/{{mediaId}}"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('Owner removes collection entry', function () { pm.response.to.have.status(200); });"] }
+      }]
+    },
+    {
+      "name": "Collection - Missing entry returns 404",
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{userToken}}" }],
+        "url": "{{baseUrl}}/api/users/{{userId}}/collection/{{mediaId}}"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('Removed collection entry is not found', function () { pm.response.to.have.status(404); });"] }
+      }]
+    },
+    {
+      "name": "Creator - Delete media",
+      "request": {
+        "method": "DELETE",
+        "header": [{ "key": "Authorization", "value": "Bearer {{creatorToken}}" }],
+        "url": "{{baseUrl}}/api/creator/media/{{mediaId}}"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('Creator deletes media', function () { pm.response.to.have.status(200); });"] }
+      }]
+    },
+    {
+      "name": "Auth - Logout creator",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Authorization", "value": "Bearer {{creatorToken}}" }],
+        "url": "{{baseUrl}}/api/auth/logout"
+      },
+      "event": [{
+        "listen": "test",
+        "script": { "type": "text/javascript", "exec": ["pm.test('Creator can log out', function () { pm.response.to.have.status(200); });"] }
+      }]
+    }
+  ]
+}

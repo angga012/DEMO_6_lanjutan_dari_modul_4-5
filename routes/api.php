@@ -5,21 +5,31 @@ use App\Http\Controllers\Api\CollectionController;
 use App\Http\Controllers\Api\MediaController;
 use Illuminate\Support\Facades\Route;
 
-// Endpoint autentikasi publik (opsional)
 Route::prefix('auth')->group(function () {
     Route::post('/register', [AuthController::class, 'register']);
     Route::post('/login', [AuthController::class, 'login']);
+});
+
+Route::middleware('auth:api')->prefix('auth')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::post('/logout', [AuthController::class, 'logout']);
 });
 
-// CRUD lengkap katalog media (index, show, store, update, destroy)
-Route::apiResource('media', MediaController::class);
+Route::get('/media', [MediaController::class, 'index']);
+Route::get('/media/{medium}', [MediaController::class, 'show']);
 
-// Custom action koleksi/watchlist berdasarkan ID pengguna di URL
-Route::prefix('users/{user}/collection')->group(function () {
-    Route::get('/', [CollectionController::class, 'index']);
-    Route::post('/', [CollectionController::class, 'store']);
-    Route::patch('/{media}', [CollectionController::class, 'update']);
-    Route::delete('/{media}', [CollectionController::class, 'destroy']);
-});
+Route::middleware(['auth:api', 'role:creator'])
+    ->prefix('creator')
+    ->name('creator.')
+    ->group(function () {
+        Route::apiResource('media', MediaController::class);
+    });
+
+Route::middleware(['auth:api', 'role:user', 'collection.owner'])
+    ->prefix('users/{user}/collection')
+    ->group(function () {
+        Route::get('/', [CollectionController::class, 'index']);
+        Route::post('/', [CollectionController::class, 'store']);
+        Route::patch('/{media}', [CollectionController::class, 'update']);
+        Route::delete('/{media}', [CollectionController::class, 'destroy']);
+    });

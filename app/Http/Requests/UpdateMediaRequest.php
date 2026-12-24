@@ -26,6 +26,7 @@ class UpdateMediaRequest extends FormRequest
             'status' => ['nullable', 'string', 'in:ongoing,completed,upcoming'],
             'rating' => ['nullable', 'numeric', 'min:0', 'max:10'],
             'synopsis' => ['nullable', 'string'],
+            'thumbnail' => ['sometimes', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ];
     }
 

@@ -4,6 +4,7 @@ namespace App\Http\Resources;
 
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
+use Illuminate\Support\Facades\Storage;
 
 class MediaResource extends JsonResource
 {
@@ -19,6 +20,9 @@ class MediaResource extends JsonResource
             'status' => $this->status,
             'rating' => $this->rating,
             'synopsis' => $this->synopsis,
+            'thumbnail_url' => $this->thumbnail_path
+                ? Storage::disk('public')->url($this->thumbnail_path)
+                : null,
             'user_collection' => $this->whenPivotLoaded('media_user', function () {
                 return [
                     'collection_status' => $this->pivot->collection_status,

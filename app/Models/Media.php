@@ -24,6 +24,7 @@ class Media extends Model
         'status',
         'rating',
         'synopsis',
+        'thumbnail_path',
     ];
 
     /**

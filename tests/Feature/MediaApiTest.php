@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Media;
 use App\Models\User;
+use App\Services\JwtTokenService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -13,7 +14,10 @@ class MediaApiTest extends TestCase
 
     public function test_media_crud_endpoints_return_expected_statuses_and_data(): void
     {
-        $created = $this->postJson('/api/media', [
+        $creator = User::factory()->create(['role' => 'creator']);
+        $this->withToken(app(JwtTokenService::class)->issue($creator)['token']);
+
+        $created = $this->postJson('/api/creator/media', [
             'title' => 'First media',
             'type' => 'anime',
             'genre' => 'Adventure',
@@ -34,11 +38,11 @@ class MediaApiTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.id', $mediaId);
 
-        $this->patchJson("/api/media/{$mediaId}", ['title' => 'Updated media'])
+        $this->patchJson("/api/creator/media/{$mediaId}", ['title' => 'Updated media'])
             ->assertOk()
             ->assertJsonPath('data.title', 'Updated media');
 
-        $this->deleteJson("/api/media/{$mediaId}")
+        $this->deleteJson("/api/creator/media/{$mediaId}")
             ->assertOk();
 
         $this->getJson("/api/media/{$mediaId}")
@@ -47,7 +51,10 @@ class MediaApiTest extends TestCase
 
     public function test_media_validation_returns_422_for_invalid_data(): void
     {
-        $this->postJson('/api/media', [
+        $creator = User::factory()->create(['role' => 'creator']);
+        $this->withToken(app(JwtTokenService::class)->issue($creator)['token']);
+
+        $this->postJson('/api/creator/media', [
             'title' => 'Invalid media',
             'type' => 'anime',
             'genre' => 'Drama',
@@ -55,6 +62,15 @@ class MediaApiTest extends TestCase
         ])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['status']);
+
+        $this->postJson('/api/creator/media', [
+            'title' => 'Rating too high',
+            'type' => 'anime',
+            'genre' => 'Drama',
+            'rating' => 11,
+        ])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.rating.0', 'nilai rating tidak boleh lebih dari 10.');
     }
 
     public function test_collection_attach_update_detach_and_failure_paths(): void
@@ -62,6 +78,7 @@ class MediaApiTest extends TestCase
         $user = User::factory()->create();
         $media = $this->createMedia('Collection media');
         $collectionUrl = "/api/users/{$user->id}/collection";
+        $this->withToken(app(JwtTokenService::class)->issue($user)['token']);
 
         $this->postJson($collectionUrl, [
             'media_id' => $media->id,
@@ -100,6 +117,7 @@ class MediaApiTest extends TestCase
     public function test_collection_validation_returns_422_for_unknown_media(): void
     {
         $user = User::factory()->create();
+        $this->withToken(app(JwtTokenService::class)->issue($user)['token']);
 
         $this->postJson("/api/users/{$user->id}/collection", ['media_id' => 999])
             ->assertUnprocessable()

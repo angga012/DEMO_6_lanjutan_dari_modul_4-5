@@ -21,5 +21,14 @@ class DatabaseSeeder extends Seeder
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
+
+        User::updateOrCreate(
+            ['email' => env('CREATOR_EMAIL', 'creator@flipplay.test')],
+            [
+                'name' => 'FlipPlay Creator',
+                'password' => env('CREATOR_PASSWORD', 'password'),
+                'role' => 'creator',
+            ],
+        );
     }
 }

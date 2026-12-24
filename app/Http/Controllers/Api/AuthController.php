@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\JwtTokenService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -11,6 +13,8 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
+    public function __construct(private readonly JwtTokenService $tokens) {}
+
     /**
      * Registrasi akun baru FlipPlay dan terbitkan token API.
      */
@@ -20,6 +24,7 @@ class AuthController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
+            'role' => ['prohibited'],
         ]);
 
         $user = User::create([
@@ -28,12 +33,12 @@ class AuthController extends Controller
             'password' => Hash::make($validated['password']),
         ]);
 
-        $token = $user->createToken('flipplay-api-token')->plainTextToken;
+        $token = $this->tokens->issue($user);
 
         return response()->json([
             'message' => 'Registrasi berhasil.',
-            'user' => $user,
-            'token' => $token,
+            'user' => new UserResource($user),
+            ...$token,
             'token_type' => 'Bearer',
         ], 201);
     }
@@ -56,12 +61,12 @@ class AuthController extends Controller
             ]);
         }
 
-        $token = $user->createToken('flipplay-api-token')->plainTextToken;
+        $token = $this->tokens->issue($user);
 
         return response()->json([
             'message' => 'Login berhasil.',
-            'user' => $user,
-            'token' => $token,
+            'user' => new UserResource($user),
+            ...$token,
             'token_type' => 'Bearer',
         ]);
     }
@@ -72,7 +77,7 @@ class AuthController extends Controller
     public function me(Request $request): JsonResponse
     {
         return response()->json([
-            'user' => $request->user(),
+            'user' => new UserResource($request->user()),
         ]);
     }
 
@@ -81,7 +86,7 @@ class AuthController extends Controller
      */
     public function logout(Request $request): JsonResponse
     {
-        $request->user()?->currentAccessToken()?->delete();
+        $this->tokens->revoke($request->bearerToken(), $request->user()->getKey());
 
         return response()->json([
             'message' => 'Logout berhasil.',
