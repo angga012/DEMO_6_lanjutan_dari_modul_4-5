@@ -2,13 +2,42 @@
 
 FlipPlay adalah aplikasi katalog media dengan REST API Laravel 12 dan frontend JavaScript murni. Fitur mencakup autentikasi JWT, role `user`/`creator`, pencarian katalog, CRUD Creator Studio, koleksi pengguna, serta unggah cover.
 
+## Struktur project
+
+```text
+flipplay-laravel-api/
+├── app/
+│   ├── Http/
+│   │   ├── Controllers/Api/       # Endpoint autentikasi, media, dan koleksi
+│   │   ├── Middleware/             # Pemeriksaan role, pemilik koleksi, dan bahasa API
+│   │   ├── Requests/               # Validasi request API
+│   │   └── Resources/              # Format respons API
+│   └── Services/                   # Penerbitan dan validasi JWT
+├── bootstrap/app.php               # Registrasi middleware aplikasi
+├── config/jwt.php                  # Konfigurasi JWT
+├── database/
+│   ├── migrations/                 # Struktur tabel database
+│   └── seeders/                    # Akun demo
+├── lang/id/validation.php          # Pesan validasi bahasa Indonesia
+├── postman/                        # Collection pengujian API
+├── public/flipplay/
+│   ├── app.js                      # Logika frontend dan integrasi API
+│   ├── config.js                   # Base URL API
+│   ├── index.html                  # Halaman frontend
+│   └── styles.css                  # Tampilan frontend
+├── routes/api.php                  # Definisi route REST API
+├── tests/Feature/                  # Pengujian fitur API
+├── .env.example                    # Contoh konfigurasi environment
+└── README.md                       # Panduan penggunaan dan dokumentasi API
+```
+
 ## Menjalankan aplikasi
 
 1. Salin `.env.example` menjadi `.env`, lalu atur koneksi database. Untuk SQLite, pastikan ekstensi PHP `pdo_sqlite` aktif.
 2. Jalankan `composer install`, `php artisan key:generate`, lalu `php artisan migrate --seed`.
 3. Buat symbolic link file publik dengan `php artisan storage:link`.
 4. Jalankan server dengan `php artisan serve`.
-5. Buka frontend di `http://127.0.0.1:8000/flipplay/`. Frontend berada di `public/flipplay` dan dilayani server Laravel yang sama; Live Server tidak diperlukan.
+5. Buka frontend di `   `. Frontend berada di `public/flipplay` dan dilayani server Laravel yang sama; Live Server tidak diperlukan.
 
 Base URL API dipusatkan di `public/flipplay/config.js` dan secara default mengikuti origin halaman (`/api`). Jika frontend dan backend dideploy pada origin berbeda, ubah konfigurasi tersebut dan sesuaikan CORS backend.
 

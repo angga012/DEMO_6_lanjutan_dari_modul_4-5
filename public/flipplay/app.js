@@ -382,6 +382,54 @@ function createMediaCard(media) {
         content.append(synopsis);
     }
 
+    const details = document.createElement('details');
+    details.className = 'media-details';
+    const detailsSummary = document.createElement('summary');
+    detailsSummary.textContent = 'Detail media';
+    const detailsList = document.createElement('dl');
+    detailsList.className = 'media-details-list';
+
+    const detailFields = [
+        ['Jenis', mediaTypeLabel(media.type)],
+        ['Genre', media.genre || '—'],
+        ['Tahun rilis', media.release_year || '—'],
+        ['Jumlah episode / bab', media.total_episodes_or_chapters ?? '—'],
+        ['Status', media.status || '—'],
+        ['Rating', media.rating ?? '—'],
+        ['Sinopsis', media.synopsis || '—', true],
+    ];
+    detailFields.forEach(([label, value, wide = false]) => {
+        const row = document.createElement('div');
+        row.className = `media-detail-item${wide ? ' media-detail-item-wide' : ''}${label === 'Sinopsis' ? ' media-detail-synopsis' : ''}`;
+        const term = document.createElement('dt');
+        term.textContent = label;
+        const description = document.createElement('dd');
+        description.textContent = String(value);
+        row.append(term, description);
+        detailsList.append(row);
+    });
+
+    const fileRow = document.createElement('div');
+    fileRow.className = 'media-detail-item media-detail-item-wide';
+    const fileTerm = document.createElement('dt');
+    fileTerm.textContent = 'URL file cover';
+    const fileDescription = document.createElement('dd');
+    if (media.thumbnail_url) {
+        const fileLink = document.createElement('a');
+        fileLink.href = media.thumbnail_url;
+        fileLink.target = '_blank';
+        fileLink.rel = 'noopener noreferrer';
+        fileLink.textContent = media.thumbnail_url;
+        fileLink.title = media.thumbnail_url;
+        fileDescription.append(fileLink);
+    } else {
+        fileDescription.textContent = 'Belum ada file cover.';
+    }
+    fileRow.append(fileTerm, fileDescription);
+    detailsList.append(fileRow);
+    details.append(detailsSummary, detailsList);
+    content.append(details);
+
     if (!currentUser || currentUser.role === 'user') {
         const actions = document.createElement('div');
         actions.className = 'media-actions';
@@ -704,6 +752,16 @@ function renderStudioItem(media) {
     const detail = document.createElement('p');
     detail.textContent = `${mediaTypeLabel(media.type)} · ${media.genre} · ${media.status || 'ongoing'}`;
     copy.append(title, detail);
+    if (media.thumbnail_url) {
+        const fileLink = document.createElement('a');
+        fileLink.className = 'studio-file-link';
+        fileLink.href = media.thumbnail_url;
+        fileLink.target = '_blank';
+        fileLink.rel = 'noopener noreferrer';
+        fileLink.textContent = media.thumbnail_url;
+        fileLink.setAttribute('aria-label', `Buka file cover ${media.title}`);
+        copy.append(fileLink);
+    }
 
     const actions = document.createElement('div');
     actions.className = 'studio-item-actions';
